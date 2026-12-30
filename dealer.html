@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>페니 게임 · 딜러</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+.keybox{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:18px}
+.keybox input{font:inherit;font-size:22px;padding:12px 16px;border-radius:12px;border:2px solid var(--gold);background:#000;color:var(--ink);width:min(360px,100%);text-align:center}
+.keyerr{color:#ff8d8d;min-height:1.4em;margin:0}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
+.who{display:flex;flex-direction:column;align-items:center;gap:10px;font:900 26px var(--display);color:var(--gold)}
+.who small{font:400 16px var(--body);color:var(--ink)}
+.vs{font:900 26px var(--display);color:var(--ink);opacity:.8}
+.now{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:20px;min-height:36px;font-size:17px}
+.cards{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.card{width:58px;height:84px;background:var(--card);border:1px solid #c7bd9f;border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 20px/1.1 var(--display);box-shadow:0 2px 3px rgba(0,0,0,.45)}
+.card.R{color:var(--card-red)} .card.B{color:var(--card-black)}
+.card span{font-size:28px;line-height:1}
+.card.win{outline:4px solid var(--gold);outline-offset:2px;transform:translateY(-6px)}
+.card.dim{opacity:.4}
+#result{margin:20px 0 0;text-align:center;font:900 clamp(28px,5vw,42px)/1.3 var(--display);color:var(--gold);min-height:1.5em}
+#result .sub{display:block;margin-top:6px;font:400 18px var(--body);color:var(--ink)}
+#stats{background:#0b0b0b;border-color:var(--gold-dk)}
+#stats h2{font-size:24px}
+#tally{margin:8px 0 0;font-variant-numeric:tabular-nums;text-align:center}
+#stats details{margin-top:16px;border-top:1px solid var(--gold-dk);padding-top:14px}
+#stats summary{cursor:pointer;font-weight:700;color:var(--gold)}
+.rule{margin:12px 0;color:var(--muted);font-size:17px;max-width:64ch}
+.tbl{width:100%;border-collapse:collapse;font-size:17px}
+.tbl th,.tbl td{padding:10px 6px;border-bottom:1px solid #3a3118;text-align:center;font-variant-numeric:tabular-nums}
+.tbl th{font-weight:700;color:var(--muted);font-size:15px}
+.tbl .dots{gap:6px}.tbl .dot{width:22px;height:22px;border-width:2px}
+.statrow{display:flex;gap:12px;justify-content:center;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header id="hd"></header>
+
+<!-- 딜러 비밀키 입력 -->
+<section class="panel felt" id="login">
+  <h2>딜러 비밀키를 입력하세요</h2>
+  <form class="keybox" id="keyform">
+    <input id="keyin" type="password" autocomplete="off" aria-label="딜러 비밀키">
+    <p class="keyerr" id="keyerr" role="alert"></p>
+    <button class="primary" id="keybtn" type="submit">시작</button>
+  </form>
+</section>
+
+<!-- 방문객이 고르는 중 -->
+<section class="panel felt" id="s-pick" hidden>
+  <h2>방문객이 순서를 고르는 중입니다…</h2>
+  <p class="lead muted">방문객 노트북에서 순서를 고르면 이 화면이 자동으로 바뀝니다.</p>
+</section>
+
+<!-- 딜러가 고르는 중 -->
+<section class="panel felt" id="s-dpick" hidden>
+  <h2>방문객과 다른 순서를 고르세요</h2>
+  <div class="big-wait"><span class="muted">방문객이 고른 순서</span><span class="dots" id="vdots"></span><span id="vname"></span></div>
+  <div class="seqgrid" id="seqgrid"></div>
+</section>
+
+<!-- 카드 공개 -->
+<section class="panel felt" id="s-table" hidden>
+  <div class="duel">
+    <div class="who">방문객<span class="dots" id="dv"></span><small id="dv-note"></small></div>
+    <div class="vs">대</div>
+    <div class="who">딜러<span class="dots" id="dh"></span><small id="dh-note"></small></div>
+  </div>
+  <div class="controls">
+    <button type="button" class="primary" id="btn-deal" hidden></button>
+  </div>
+  <div class="now" id="now" hidden><span>마지막 3장</span><span class="dots" id="now-dots"></span></div>
+  <ol class="cards" id="cards" aria-label="공개된 카드"></ol>
+  <p id="result" role="status"></p>
+  <div class="controls"><button type="button" class="primary" id="btn-next" hidden>다음 판</button></div>
+</section>
+
+<section class="panel" id="stats" hidden>
+  <h2>누적 기록</h2>
+  <p id="tally" class="muted"></p>
+  <div class="statrow">
+    <button type="button" class="small-btn" id="btn-cancel" hidden>이 판 취소하고 처음으로</button>
+    <button type="button" class="small-btn" id="btn-reset-tally">기록 지우기</button>
+  </div>
+  <details>
+    <summary>딜러용 대응표</summary>
+    <p class="rule">방문객이 고른 순서가 (첫째, 둘째, 셋째)일 때 딜러는 (둘째 색의 반대색, 첫째 색, 둘째 색)을 고릅니다. 승률은 52장 한 벌로 순서마다 20만 번 시뮬레이션한 값입니다.</p>
+    <table class="tbl"><thead><tr><th>방문객 순서</th><th></th><th>딜러 순서</th><th>딜러 승률</th></tr></thead><tbody id="ruletbl"></tbody></table>
+  </details>
+</section>
+</main>
+<div class="conn" id="conn"><i></i><span>연결 중</span></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const SUITS = {H:['R','♥'], D:['R','♦'], S:['B','♠'], C:['B','♣']};
+const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const parse = code => { const s = code[0], r = +code.slice(1); return {code, c:SUITS[s][0], s:SUITS[s][1], r:RANKS[r-1]}; };
+const ALL = []; for(const s of ['H','D','S','C']) for(let r=1;r<=13;r++) ALL.push(s+r);
+
+function rnd(n){
+  const a = new Uint32Array(1), lim = Math.floor(4294967296/n)*n; let x;
+  do{ crypto.getRandomValues(a); x = a[0]; }while(x >= lim);
+  return x % n;
+}
+function shuffle(arr){
+  const d = arr.slice();
+  for(let i=d.length-1;i>0;i--){ const j = rnd(i+1); [d[i],d[j]] = [d[j],d[i]]; }
+  return d;
+}
+
+$('hd').innerHTML = HEADER_HTML;
+$('ruletbl').innerHTML = SEQS.map(s =>
+  '<tr><td><span class="dots">'+dots(s)+'</span></td><td>→</td><td><span class="dots">'+dots(counter(s))+'</span></td><td>약 '+SIM[s]+'%</td></tr>').join('');
+
+let KEY = null, S = null, busy = false, deck = null, deckRound = null, confirmClear = false;
+
+const call = (fn, extra) => rpc(fn, Object.assign({p_code: CFG.room, p_key: KEY}, extra || {}));
+
+/* 덱 관리: 카드를 섞은 순서는 이 화면의 메모리에만 있습니다. 서버에는 공개한 카드만 올라갑니다. */
+function syncDeck(){
+  if(!S || S.phase !== 'dealing'){ deck = null; return; }
+  if(deckRound !== S.round){ deck = null; deckRound = S.round; }
+  const shown = S.cards;
+  if(!deck){
+    if(shown.length === 0) return;                      // 아직 섞지 않음
+    deck = shown.concat(shuffle(ALL.filter(c => !shown.includes(c))));   // 새로고침 뒤 복구
+    return;
+  }
+  if(!shown.every((c,i) => deck[i] === c))
+    deck = shown.concat(shuffle(ALL.filter(c => !shown.includes(c))));
+}
+
+function show(id){
+  for(const x of ['login','s-pick','s-dpick','s-table']) $(x).hidden = (x !== id);
+  $('stats').hidden = (id === 'login');
+}
+function render(){
+  if(!KEY || !S){ show('login'); return; }
+  const ph = S.phase;
+  const n = S.v_wins + S.d_wins;
+  $('tally').textContent = n === 0 ? '아직 진행한 판이 없습니다.'
+    : '총 '+n+'판 · 방문객 승 '+S.v_wins+' · 딜러 승 '+S.d_wins+' · 딜러 승률 '+Math.round(S.d_wins/n*100)+'%';
+  $('btn-cancel').hidden = !(ph === 'dpick' || ph === 'dealing');
+  $('btn-reset-tally').textContent = confirmClear ? '정말 지울까요? 한 번 더 누르세요' : '기록 지우기';
+
+  if(ph === 'pick'){ show('s-pick'); return; }
+  if(ph === 'dpick'){
+    show('s-dpick');
+    $('vdots').innerHTML = dots(S.v_seq); $('vname').textContent = seqName(S.v_seq);
+    $('seqgrid').innerHTML = SEQS.map(s =>
+      '<button type="button" class="seqbtn" data-s="'+s+'"'+((s === S.v_seq || busy) ? ' disabled' : '')+' aria-label="'+seqName(s)+'">'
+      + '<span class="dots">'+dots(s)+'</span><small>'+seqName(s)+'</small></button>').join('');
+    return;
+  }
+  show('s-table');
+  $('dv').innerHTML = dots(S.v_seq); $('dh').innerHTML = dots(S.d_seq);
+  $('dv-note').textContent = seqName(S.v_seq); $('dh-note').textContent = seqName(S.d_seq);
+  const shown = S.cards.map(parse);
+  const dealing = ph === 'dealing';
+  const needShuffle = dealing && !deck;
+  const exhausted = dealing && deck && shown.length >= deck.length;
+  $('btn-deal').hidden = !dealing || exhausted;
+  $('btn-deal').textContent = needShuffle ? '카드 섞기' : '다음 카드 ▶';
+  $('btn-deal').disabled = busy;
+  const nowShow = dealing && shown.length >= 1;
+  $('now').hidden = !nowShow;
+  if(nowShow) $('now-dots').innerHTML = dots(shown.slice(-3).map(x => x.c).join(''));
+  const last = shown.length - 1;
+  $('cards').innerHTML = shown.map((c,i) => {
+    let cls = 'card ' + c.c;
+    if(ph === 'done' && S.winner) cls += (i >= last-2) ? ' win' : ' dim';
+    return '<li class="'+cls+'" aria-label="'+NAME[c.c]+' '+c.r+'">'+c.r+'<span>'+c.s+'</span></li>';
+  }).join('');
+  let msg = '';
+  if(dealing && shown.length === 0 && deck) msg = '<span class="sub">섞었습니다. 버튼을 눌러 한 장씩 공개하세요.</span>';
+  if(exhausted) msg = '52장을 모두 공개했지만 두 순서 모두 나오지 않았습니다.<span class="sub">점수 없이 다음 판으로 넘어가세요.</span>';
+  if(ph === 'done'){
+    const who = S.winner === 'v' ? '방문객' : '딜러';
+    const seq = S.winner === 'v' ? S.v_seq : S.d_seq;
+    msg = who+' 승!<span class="sub">'+seqName(seq)+' 순서가 '+shown.length+'번째 카드에서 완성되었습니다.</span>';
+  }
+  $('result').innerHTML = msg;
+  $('btn-next').hidden = !(ph === 'done' || exhausted);
+  $('btn-next').disabled = busy;
+}
+
+async function refresh(){
+  if(!KEY || busy) return;
+  try{
+    const st = await call('penney_dealer_state');
+    setConn(true);
+    if(st === null){ KEY = null; S = null; sessionStorage.removeItem('pk'); $('keyerr').textContent = '비밀키가 맞지 않습니다.'; }
+    else { S = st; syncDeck(); }
+  }catch(e){ setConn(false); }
+  render();
+}
+async function act(fn, extra){
+  if(busy) return;
+  busy = true; render();
+  try{ const r = await call(fn, extra); setConn(true); return r; }
+  catch(e){ setConn(false); }
+  finally{ busy = false; }
+}
+
+$('keyform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const k = $('keyin').value.trim(); if(!k) return;
+  $('keybtn').disabled = true; $('keyerr').textContent = '';
+  KEY = k;
+  try{
+    const st = await call('penney_dealer_state');
+    setConn(true);
+    if(st === null){ KEY = null; $('keyerr').textContent = '비밀키가 맞지 않습니다.'; }
+    else { sessionStorage.setItem('pk', k); S = st; syncDeck(); $('keyin').value = ''; }
+  }catch(err){ KEY = null; setConn(false); $('keyerr').textContent = '서버에 연결하지 못했습니다. 다시 시도하세요.'; }
+  $('keybtn').disabled = false;
+  render();
+});
+
+$('seqgrid').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-s]'); if(!b || b.disabled) return;
+  await act('penney_dealer_pick', {p_seq: b.dataset.s});
+  await refresh();
+});
+$('btn-deal').addEventListener('click', async () => {
+  if(busy || !S || S.phase !== 'dealing') return;
+  if(!deck){ deck = shuffle(ALL); deckRound = S.round; render(); return; }   // 카드 섞기 (이 화면 안에서만)
+  const k = S.cards.length; if(k >= deck.length) return;
+  const st = await act('penney_dealer_reveal', {p_card: deck[k]});
+  if(st){ S = st; syncDeck(); render(); } else await refresh();
+});
+$('btn-next').addEventListener('click', async () => { await act('penney_dealer_next'); deck = null; await refresh(); });
+$('btn-cancel').addEventListener('click', async () => { await act('penney_dealer_next'); deck = null; await refresh(); });
+$('btn-reset-tally').addEventListener('click', async () => {
+  if(!confirmClear){ confirmClear = true; render(); setTimeout(() => { confirmClear = false; render(); }, 3500); return; }
+  confirmClear = false;
+  await act('penney_dealer_clear_tally'); await refresh();
+});
+
+KEY = sessionStorage.getItem('pk');
+if(KEY) refresh(); else render();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>
