@@ -1,4 +1,6 @@
 const CFG = window.PENNEY;
+// 부스가 여러 개일 때: 주소 뒤에 ?room=booth2 처럼 붙이면 그 방을 사용합니다 (없으면 config.js의 기본 방)
+{ const r = new URLSearchParams(location.search).get('room'); if(r && /^[A-Za-z0-9_-]{1,32}$/.test(r)) CFG.room = r; }
 const $ = id => document.getElementById(id);
 const SEQS = ['RRR','RRB','RBR','RBB','BRR','BRB','BBR','BBB'];
 const SIM  = {RRR:88,RRB:75,RBR:67,RBB:67,BRR:67,BRB:67,BBR:75,BBB:88};
