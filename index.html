@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>페니 게임 · 방문객</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<main>
+<header id="hd"></header>
+
+<section class="panel felt" id="pick" hidden>
+  <h2>먼저 3개 색 순서를 고르세요</h2>
+  <p class="lead muted" id="pick-msg">빨강·검정 중 3칸의 순서를 정합니다. 모두 8가지!</p>
+  <div class="seqgrid" id="seqgrid"></div>
+</section>
+
+<section class="panel felt" id="wait" hidden>
+  <h2 id="wait-title">내가 고른 순서</h2>
+  <div class="big-wait"><span class="dots" id="my-dots"></span><span id="my-name"></span></div>
+  <p class="lead muted" id="wait-msg">딜러가 순서를 고르고 카드를 공개합니다. 잠시 기다려 주세요.</p>
+</section>
+
+<section class="panel felt" id="err" hidden>
+  <h2>연결 중입니다…</h2>
+  <p class="lead muted" id="err-msg">서버에 연결하고 있습니다. 잠시만 기다려 주세요.</p>
+</section>
+</main>
+<div class="conn" id="conn"><i></i><span>연결 중</span></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+$('hd').innerHTML = HEADER_HTML;
+$('seqgrid').innerHTML = SEQS.map(s =>
+  '<button type="button" class="seqbtn" data-s="'+s+'" aria-label="'+seqName(s)+'">'
+  + '<span class="dots">'+dots(s)+'</span><small>'+seqName(s)+'</small></button>').join('');
+
+let S = null, busy = false, lastOk = true;
+
+function show(which){
+  for(const id of ['pick','wait','err']) $(id).hidden = (id !== which);
+}
+function render(){
+  if(S === undefined){ show('err'); return; }          // 방 코드가 없음
+  if(S === null){ show('err'); return; }               // 아직 응답 없음
+  if(S.phase === 'pick'){
+    show('pick');
+    for(const b of $('seqgrid').children) b.disabled = busy;
+    $('pick-msg').textContent = busy ? '전송 중입니다…' : '빨강·검정 중 3칸의 순서를 정합니다. 모두 8가지!';
+  } else {
+    show('wait');
+    $('my-dots').innerHTML = S.v_seq ? dots(S.v_seq) : '';
+    $('my-name').textContent = S.v_seq ? seqName(S.v_seq) : '';
+    $('wait-msg').textContent = S.phase === 'done'
+      ? '이번 판이 끝났습니다. 다음 판을 기다려 주세요.'
+      : '딜러가 순서를 고르고 카드를 공개합니다. 잠시 기다려 주세요.';
+  }
+}
+async function refresh(){
+  if(busy) return;
+  try{
+    const st = await rpc('penney_visitor_state', {p_code: CFG.room});
+    if(st === null){
+      S = undefined; $('err-msg').textContent = '방을 찾을 수 없습니다. 안내하는 학생에게 알려 주세요.';
+    } else S = st;
+    lastOk = true; setConn(true);
+  }catch(e){
+    lastOk = false; setConn(false);
+    if(!S){ S = null; }
+  }
+  render();
+}
+$('seqgrid').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-s]');
+  if(!b || busy) return;
+  busy = true; render();
+  try{ await rpc('penney_visitor_pick', {p_code: CFG.room, p_seq: b.dataset.s}); setConn(true); }
+  catch(err){ setConn(false); }
+  busy = false;
+  await refresh();
+});
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>
