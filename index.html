@@ -9,6 +9,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css">
+<style>
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;margin-top:18px}
+.who{display:flex;flex-direction:column;align-items:center;gap:10px;font:900 26px var(--display);color:var(--gold)}
+.who .dots .dot{width:44px;height:44px}
+.who small{font:400 18px var(--body);color:var(--ink)}
+.vs{font:900 26px var(--display);color:var(--ink);opacity:.8}
+</style>
 </head>
 <body>
 <main>
@@ -32,8 +39,11 @@
 </section>
 
 <section class="panel felt" id="play" hidden>
-  <h2>내가 고른 순서</h2>
-  <div class="big-wait"><span class="dots" id="play-dots"></span><span id="play-name"></span></div>
+  <div class="duel">
+    <div class="who">나<span class="dots" id="play-dots"></span><small id="play-name"></small></div>
+    <div class="vs">대</div>
+    <div class="who">딜러<span class="dots" id="play-ddots"></span><small id="play-dname"></small></div>
+  </div>
   <p class="bigmsg">딜러의 안내에 따라 카드를 뒤집으세요.</p>
 </section>
 
@@ -76,6 +86,7 @@ function render(){
   } else if(S.phase === 'play'){
     show('play');
     $('play-dots').innerHTML = dots(S.v_seq); $('play-name').textContent = seqName(S.v_seq);
+    $('play-ddots').innerHTML = S.d_seq ? dots(S.d_seq) : ''; $('play-dname').textContent = S.d_seq ? seqName(S.d_seq) : '';
   } else {                                              // done
     show('done');
     const won = S.winner === 'v';
